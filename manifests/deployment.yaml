@@ -1,0 +1,62 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: exegete
+  namespace: default
+  labels:
+    app: exegete
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: exegete
+  template:
+    metadata:
+      labels:
+        app: exegete
+    spec:
+      serviceAccountName: exegete
+      containers:
+        # Operator container
+        - name: operator
+          image: exegete:latest
+          imagePullPolicy: IfNotPresent
+          env:
+            # Digest runs every 30 minutes by default (set to 2-3 for testing)
+            - name: DIGEST_INTERVAL_MINUTES
+              value: "1"
+            # Look back 30 minutes for events
+            - name: LOOKBACK_MINUTES
+              value: "30"
+            # Llamafile endpoint (localhost since we share pod network)
+            - name: LLAMAFILE_ENDPOINT
+              value: "http://localhost:8080/v1/chat/completions"
+            # Max events to analyze per digest
+            - name: MAX_EVENTS_PER_DIGEST
+              value: "50"
+            # Watch all namespaces (leave empty) or specify one
+            - name: NAMESPACE
+              value: ""
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "256Mi"
+
+        # Llamafile container
+        - name: llamafile
+          image: exegete-llamafile:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+              name: http
+              protocol: TCP
+          resources:
+            requests:
+              cpu: "2000m"
+              memory: "4Gi"
+            limits:
+              cpu: "4000m"
+              memory: "8Gi"
